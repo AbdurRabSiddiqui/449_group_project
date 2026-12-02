@@ -1,0 +1,21 @@
+{
+    "thrust_near": 100.2699,
+    "thrust_far": 205.215,
+    "thrust_gain": 0.8553,
+    "push_gain": 0.9742,
+    "dodge_margin": 93.167,
+    "dodge_tca": 1.4812,
+    "safe_margin": 103.7357,
+    "aim_gain": 1.1111,
+    "fire_cone": 0.3817,
+    "dodge_fire_cone": 0.398,
+    "shield_safe": 1.7177,
+    "esc_lam": 26.071,
+    "esc_speed": 185.5096,
+    "target_range": 180.0,
+    "mine_near": 77.7577,
+    "mine_count_need": 3.563,
+    "mine_threshold": -0.0809,
+    "mine_clear": 41.7935,
+    "flee_time": 0.7957
+}
