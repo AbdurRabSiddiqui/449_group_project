@@ -1,3 +1,11 @@
+#AI Declaration: Claude Code (Anthropic) was used to help modify this file in the following ways:
+#  1. Targeting: prompted with "make the targeting more tight by utilizing the vectors of motion of
+#     shots and asteroids between frames to tighten the accuracy of the ship".
+#  2. GA evaluation: prompted with "can you double check my GA eval. code to see if i made any mistakes".
+#The base ship and mine functionality was adapted from Dr. Scott Dick's controller or written by our
+#group. GA training was first applied to the ship's movement and shooting; once that was tuned, a
+#second GA run tuned the mine-dropping behaviour.
+
 #ECE 449 Intelligent Systems Engineering — Group 9
 #Every output of actions() comes from a declarative skfuzzy fuzzy inference system:
 #
