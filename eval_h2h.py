@@ -8,9 +8,12 @@
 # examples:
 #   python eval_h2h.py group9_fuzzy_controller:Group9FuzzyController test_controller:TestController
 #   python eval_h2h.py group9_fuzzy_controller:Group9FuzzyControllerNoMines test_controller:TestController --n 60
+#   python eval_h2h.py group9_fuzzy_controller:Group9FuzzyController scott_dick_controller:ScottDickController
 #   python eval_h2h.py group9_fuzzy_controller:Group9FuzzyController --genes '{"mine_hits_need": 5}' 
 
 import argparse
+import contextlib
+import io
 import json
 import importlib
 import math
@@ -97,7 +100,8 @@ def run_one(args):
     g = TrainerEnvironment(settings={"perf_tracker": True, "graphics_type": GraphicsType.NoGraphics,
                                      "frequency": 30, "prints_on": False})
     t0 = time.perf_counter()
-    score, _ = g.run(scenario=sc, controllers=ctrls)
+    with contextlib.redirect_stdout(io.StringIO()):  # silence controllers that print every frame
+        score, _ = g.run(scenario=sc, controllers=ctrls)
     wall = time.perf_counter() - t0
     res = []
     for t in score.teams:
