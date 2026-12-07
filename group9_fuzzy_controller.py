@@ -37,9 +37,11 @@ class _CachedControlSystem(ctrl.ControlSystem):
     @property
     def rules(self):
         rule_order = self.__dict__.get("_rule_order")
+
         if rule_order is None:
             rule_order = RuleOrderGenerator(self)
             self.__dict__["_rule_order"] = rule_order
+
         return rule_order
 
 
@@ -119,8 +121,10 @@ class Group9FuzzyController(KesslerController):
         self.use_mines = use_mines
         self.dt = self.AIM_RULES_DT  #updated from the game every frame
         self.genes = dict(DEFAULT_GENES)
+
         if genes:
             self.genes.update(genes)
+
         #keep membership breakpoints ordered whatever the GA proposes
         genes = self.genes
         genes["t_short"] = max(0.2, genes["t_short"])
@@ -148,10 +152,11 @@ class Group9FuzzyController(KesslerController):
         aim_error["Z"] = fuzz.trimf(universe, [-3, 0, 3])
         aim_error["PS"] = fuzz.trimf(universe, [0, 3, 6])
         aim_error["PL"] = fuzz.trapmf(universe, [3, 6, 12, 12])
+
         for label, error_deg in set_centers.items():
             turn_center = error_deg * 30.0  #deg/s that removes error_deg degrees in one frame
-            turn[label] = fuzz.trapmf(turn.universe, [turn_center - 2, turn_center - 2,
-                                                      turn_center + 2, turn_center + 2])
+            turn[label] = fuzz.trapmf(turn.universe, [turn_center - 2, turn_center - 2,turn_center + 2, turn_center + 2])
+
         rules = [ctrl.Rule(aim_error[label], turn[label]) for label in set_centers]
         self.aim_sim = ctrl.ControlSystemSimulation(_CachedControlSystem(rules), flush_after_run=1)
 
@@ -190,13 +195,14 @@ class Group9FuzzyController(KesslerController):
         t_forward = ctrl.Antecedent(time_universe, "t_forward")
         t_reverse = ctrl.Antecedent(time_universe, "t_reverse")
         target_distance = ctrl.Antecedent(np.arange(0.0, 1200.001, 1.0), "target_distance")
-        forward_advantage = ctrl.Antecedent(np.arange(-horizon, horizon + 0.001, 0.01),
-                                            "forward_advantage")  #T_forward - T_reverse
+        forward_advantage = ctrl.Antecedent(np.arange(-horizon, horizon + 0.001, 0.01),"forward_advantage")  #T_forward - T_reverse
         thrust = ctrl.Consequent(np.arange(-480.0, 480.001, 4.0), "thrust")
+
         for time_var in (t_stay, t_forward, t_reverse):
             time_var["short"] = fuzz.trapmf(time_var.universe, [0, 0, t_short, t_mid])
             time_var["mid"] = fuzz.trimf(time_var.universe, [t_short, t_mid, t_safe])
             time_var["safe"] = fuzz.trapmf(time_var.universe, [t_mid, t_safe, horizon, horizon])
+
         forward_advantage["reverse"] = fuzz.zmf(forward_advantage.universe, -0.4, 0.0)
         forward_advantage["even"] = fuzz.trimf(forward_advantage.universe, [-0.3, 0.0, 0.3])
         forward_advantage["forward"] = fuzz.smf(forward_advantage.universe, 0.0, 0.4)
@@ -291,6 +297,7 @@ class Group9FuzzyController(KesslerController):
         scaled_error = error_deg * self.AIM_RULES_DT / self.dt
         self.aim_sim.input["aim_error"] = float(np.clip(scaled_error, -12.0, 12.0))
         self.aim_sim.compute()
+
         return float(self.aim_sim.output["turn"])
 
     #============================================================ sensing
@@ -299,18 +306,18 @@ class Group9FuzzyController(KesslerController):
         n_rocks = rocks.shape[0]
         claimed = np.zeros(n_rocks, dtype=bool)
         bullets = game_state["bullets"]
+
         if not bullets:
             return claimed
+
         bullet_arr = np.array([(b["position"][0], b["position"][1], b["velocity"][0], b["velocity"][1])
                                for b in bullets], dtype=float)
         bullet_x, bullet_y = bullet_arr[:, 0:1], bullet_arr[:, 1:2]
         bullet_vx, bullet_vy = bullet_arr[:, 2:3], bullet_arr[:, 3:4]
         #time until each bullet leaves the map (bullets do not wrap)
         with np.errstate(divide="ignore", invalid="ignore"):
-            exit_time_x = np.where(bullet_vx > 0, (map_w - bullet_x) / bullet_vx,
-                                   np.where(bullet_vx < 0, -bullet_x / bullet_vx, np.inf))
-            exit_time_y = np.where(bullet_vy > 0, (map_h - bullet_y) / bullet_vy,
-                                   np.where(bullet_vy < 0, -bullet_y / bullet_vy, np.inf))
+            exit_time_x = np.where(bullet_vx > 0, (map_w - bullet_x) / bullet_vx,np.where(bullet_vx < 0, -bullet_x / bullet_vx, np.inf))
+            exit_time_y = np.where(bullet_vy > 0, (map_h - bullet_y) / bullet_vy,np.where(bullet_vy < 0, -bullet_y / bullet_vy, np.inf))
         exit_time = np.minimum(exit_time_x, exit_time_y)
         #rock relative to bullet: position and velocity (bullets x rocks)
         rel_x = rocks[None, :, COL_X] - bullet_x
@@ -331,12 +338,12 @@ class Group9FuzzyController(KesslerController):
         first_rock = np.argmin(entry_time, axis=1)
         bullet_hits_something = np.isfinite(entry_time[np.arange(len(bullets)), first_rock])
         claimed[first_rock[bullet_hits_something]] = True
+
         return claimed
 
     #Best intercept for every asteroid (checking its 9 wrapped copies),
     #allowing for turn time and gun cooldown.
-    def _firing_solutions(self, ship_x, ship_y, ship_vx, ship_vy, heading, rocks, map_w, map_h,
-                          min_fire_frame):
+    def _firing_solutions(self, ship_x, ship_y, ship_vx, ship_vy, heading, rocks, map_w, map_h,min_fire_frame):
         dt = self.dt
         bullet_speed = self.BULLET_SPEED
         spawn_ahead = self.BULLET_SPAWN_AHEAD
@@ -365,33 +372,37 @@ class Group9FuzzyController(KesslerController):
             intercept_x = rock_x + rock_vx * (fire_time + flight_time)
             intercept_y = rock_y + rock_vy * (fire_time + flight_time)
             aim_angle = np.arctan2(intercept_y - ship_y_then, intercept_x - ship_x_then)
+
             return aim_angle, flight_time, intercept_x, intercept_y
 
         #fire frame = max(frames needed to turn, frames until the gun is ready); iterate to converge
         fire_frame = np.full((n_rocks, 9), float(min_fire_frame))
+
         for _ in range(3):
             aim_angle, flight_time, intercept_x, intercept_y = solve(fire_frame)
             turn_needed = np.abs((aim_angle - heading + math.pi) % (2 * math.pi) - math.pi)
             frames_to_turn = np.ceil(np.degrees(turn_needed) / (self.MAX_TURN_RATE * dt) - 1e-9)
             fire_frame = np.maximum(np.maximum(frames_to_turn, 1.0), float(min_fire_frame))
+
         aim_angle, flight_time, intercept_x, intercept_y = solve(fire_frame)
         inside_map = (intercept_x >= 0) & (intercept_x <= map_w) & (intercept_y >= 0) & (intercept_y <= map_h)
         time_to_hit = np.where(inside_map, fire_frame * dt + flight_time, np.inf)
         best_copy = np.argmin(time_to_hit, axis=1)
         rows = np.arange(n_rocks)
-        return (aim_angle[rows, best_copy], flight_time[rows, best_copy],
-                np.isfinite(time_to_hit[rows, best_copy]), fire_frame[rows, best_copy],
-                intercept_x[rows, best_copy], intercept_y[rows, best_copy])
+
+        return (aim_angle[rows, best_copy], flight_time[rows, best_copy],np.isfinite(time_to_hit[rows, best_copy]), fire_frame[rows, best_copy],intercept_x[rows, best_copy], 
+                intercept_y[rows, best_copy])
 
     #How well a bullet fired this frame lines up with a target (< 1 = hit).
-    def _aim_quality(self, ship_x, ship_y, ship_vx, ship_vy, heading_next, rocks, map_w, map_h,
-                     claimed) -> float:
+    def _aim_quality(self, ship_x, ship_y, ship_vx, ship_vy, heading_next, rocks, map_w, map_h, claimed) -> float:
         dt = self.dt
         bullet_speed = self.BULLET_SPEED
         spawn_ahead = self.BULLET_SPAWN_AHEAD
         unclaimed = ~claimed
+
         if not np.any(unclaimed):
             return 4.0
+
         targets = rocks[unclaimed]
         wrap_dx, wrap_dy = np.meshgrid(np.array([-map_w, 0.0, map_w]), np.array([-map_h, 0.0, map_h]))
         rock_x = targets[:, COL_X:COL_X + 1] + wrap_dx.ravel()[None, :] + targets[:, COL_VX:COL_VX + 1] * dt
@@ -404,8 +415,7 @@ class Group9FuzzyController(KesslerController):
         quad_a = rock_vx * rock_vx + rock_vy * rock_vy - bullet_speed * bullet_speed
         quad_b = 2.0 * (rel_x * rock_vx + rel_y * rock_vy) - 2.0 * spawn_ahead * bullet_speed
         quad_c = rel_x * rel_x + rel_y * rel_y - spawn_ahead * spawn_ahead
-        flight_time = np.maximum((-quad_b - np.sqrt(np.maximum(quad_b * quad_b - 4 * quad_a * quad_c, 0.0)))
-                                 / (2 * quad_a), 0.0)
+        flight_time = np.maximum((-quad_b - np.sqrt(np.maximum(quad_b * quad_b - 4 * quad_a * quad_c, 0.0)))/ (2 * quad_a), 0.0)
         intercept_x, intercept_y = rock_x + rock_vx * flight_time, rock_y + rock_vy * flight_time
         inside_map = (intercept_x >= 0) & (intercept_x <= map_w) & (intercept_y >= 0) & (intercept_y <= map_h)
         bullet_travel = spawn_ahead + bullet_speed * flight_time
@@ -413,12 +423,12 @@ class Group9FuzzyController(KesslerController):
         miss_angle = np.abs((aim_angle - heading_next + math.pi) % (2 * math.pi) - math.pi)
         tolerance = np.arctan2(np.maximum(radius - 1.0, 1.0), np.maximum(bullet_travel, 1.0))
         quality = np.where(inside_map, miss_angle / tolerance, np.inf)
+
         return float(min(4.0, np.min(quality)))
 
     #Simulate each (thrust, heading change) manoeuvre; return its time to first impact.
     #Obstacles are [x, y, vx, vy, radius] rows, mines are (x, y, time_left).
-    def _time_to_impact(self, ship_x, ship_y, speed, heading, obstacles, mines, map_w, map_h,
-                        manoeuvres: List[Manoeuvre], ignore_before=0.0):
+    def _time_to_impact(self, ship_x, ship_y, speed, heading, obstacles, mines, map_w, map_h, manoeuvres: List[Manoeuvre], ignore_before=0.0):
         genes = self.genes
         horizon = genes["horizon"]
         step = 2.0 * self.dt
@@ -433,6 +443,7 @@ class Group9FuzzyController(KesslerController):
         path_x = np.empty((n_steps, n_man))  #ship displacement from now, per step and manoeuvre
         path_y = np.empty((n_steps, n_man))
         times = (np.arange(n_steps) + 1) * step
+
         for i in range(n_steps):
             t_mid = times[i] - 0.5 * step
             ship_heading = heading + np.sign(heading_change) * np.minimum(max_turn * t_mid, np.abs(heading_change))
@@ -450,18 +461,20 @@ class Group9FuzzyController(KesslerController):
             velocity = new_velocity
             path_x[i] = offset_x
             path_y[i] = offset_y
+
         impact_time = np.full(n_man, horizon)
+
         if obstacles.shape[0]:
             #prefilter: keep only obstacles that can reach the disk the ship can reach
             obs_x = wrap_offset(obstacles[:, 0] - ship_x, map_w)
             obs_y = wrap_offset(obstacles[:, 1] - ship_y, map_h)
-            ship_reach = np.minimum(abs(speed) * times + 0.5 * (self.MAX_THRUST - self.DRAG) * times ** 2,
-                                    self.MAX_SPEED * times)
+            ship_reach = np.minimum(abs(speed) * times + 0.5 * (self.MAX_THRUST - self.DRAG) * times ** 2, self.MAX_SPEED * times)
             future_x = wrap_offset(obs_x[None, :] + obstacles[None, :, 2] * times[:, None], map_w)
             future_y = wrap_offset(obs_y[None, :] + obstacles[None, :, 3] * times[:, None], map_h)
             hit_radius = obstacles[:, 4] + self.SHIP_RADIUS + genes["buffer"]
             reachable = (np.hypot(future_x, future_y) < (ship_reach[:, None] + hit_radius[None, :])).any(axis=0)
             obstacles = obstacles[reachable]
+
         if obstacles.shape[0]:
             obs_x = wrap_offset(obstacles[:, 0] - ship_x, map_w)
             obs_y = wrap_offset(obstacles[:, 1] - ship_y, map_h)
@@ -475,24 +488,31 @@ class Group9FuzzyController(KesslerController):
             any_collision = collides.any(axis=2) & (times >= ignore_before)[:, None]  #(steps, manoeuvres)
             first_step = np.where(any_collision.any(axis=0), np.argmax(any_collision, axis=0), -1)
             impact_time = np.where(first_step >= 0, times[np.maximum(first_step, 0)] - step, horizon)
+
             if ignore_before <= 0.0:
                 #already touching now counts as immediate
                 gap_now = np.hypot(obs_x, obs_y) - (obstacles[:, 4] + self.SHIP_RADIUS)
+
                 if np.any(gap_now < 0):
                     impact_time = np.zeros(n_man)
+
         for (mine_x, mine_y, time_left) in mines:
             step_idx = int(min(n_steps - 1, max(0, round(time_left / step) - 1)))
             mine_dx = wrap_offset(mine_x - ship_x, map_w) - path_x[step_idx]
             mine_dy = wrap_offset(mine_y - ship_y, map_h) - path_y[step_idx]
             safe_distance = self.MINE_BLAST_RADIUS + self.SHIP_RADIUS + genes["buffer"]
+
             if time_left > horizon:  #detonation beyond the horizon: must be on the way out
                 safe_distance -= self.MAX_SPEED * (time_left - horizon)
+
             inside_blast = np.hypot(mine_dx, mine_dy) < safe_distance
+
             if time_left >= ignore_before:
                 #ending inside the blast: report the last moment we could still
                 #start running (not the detonation time), so we leave early
                 latest_start = max(0.0, min(time_left, horizon) - genes["mine_flee_time"])
                 impact_time = np.where(inside_blast, np.minimum(impact_time, latest_start), impact_time)
+
         return np.clip(impact_time, 0.0, horizon)
 
     #============================================================== main
@@ -500,8 +520,10 @@ class Group9FuzzyController(KesslerController):
         genes = self.genes
         self.dt = dt = float(game_state["delta_time"]) or self.AIM_RULES_DT
         asteroids = game_state["asteroids"]
+
         if not asteroids:
             return 0.0, 0.0, False, False
+
         map_w, map_h = game_state["map_size"]
         ship_x, ship_y = ship_state["position"]
         ship_vx, ship_vy = ship_state["velocity"]
@@ -509,16 +531,15 @@ class Group9FuzzyController(KesslerController):
         heading = math.radians(float(ship_state["heading"]))
         my_id = ship_state["id"]
 
-        rocks = np.array([(a["position"][0], a["position"][1], a["velocity"][0], a["velocity"][1],
-                           a["radius"], a["size"]) for a in asteroids], dtype=float)
+        rocks = np.array([(a["position"][0], a["position"][1], a["velocity"][0], a["velocity"][1], a["radius"], a["size"]) for a in asteroids], dtype=float)
 
         #---------- obstacles: asteroids + other live ships
         obstacle_rows = [rocks[:, :5]]
+
         for other in game_state["ships"]:
             if other["id"] != my_id:
-                obstacle_rows.append(np.array([[other["position"][0], other["position"][1],
-                                                other["velocity"][0], other["velocity"][1],
-                                                other["radius"]]], dtype=float))
+                obstacle_rows.append(np.array([[other["position"][0], other["position"][1], other["velocity"][0], other["velocity"][1], other["radius"]]], dtype=float))
+
         obstacles = np.vstack(obstacle_rows)
         mines = [(m["position"][0], m["position"][1], m["remaining_time"]) for m in game_state["mines"]]
 
@@ -532,8 +553,7 @@ class Group9FuzzyController(KesslerController):
         quad_b = 2 * (rel_x * rel_vx + rel_y * rel_vy)
         quad_c = rel_x * rel_x + rel_y * rel_y - hit_radius * hit_radius
         discriminant = quad_b * quad_b - 4 * quad_a * quad_c
-        rock_time_to_collision = np.where(discriminant >= 0,
-                                          (-quad_b - np.sqrt(np.maximum(discriminant, 0))) / (2 * quad_a), np.inf)
+        rock_time_to_collision = np.where(discriminant >= 0, (-quad_b - np.sqrt(np.maximum(discriminant, 0))) / (2 * quad_a), np.inf)
         rock_time_to_collision = np.where(quad_c <= 0, 0.0, rock_time_to_collision)
         rock_time_to_collision = np.where(rock_time_to_collision < 0, np.inf, rock_time_to_collision)
         bearing_off_nose = np.abs(wrap_angle(np.arctan2(rel_y, rel_x) - heading))
@@ -543,23 +563,21 @@ class Group9FuzzyController(KesslerController):
         claimed = self._rocks_claimed_by_bullets(game_state, rocks, map_w, map_h)
         cooldown = 0.0 if ship_state["can_fire"] else float(ship_state["fire_cooldown"])
         min_fire_frame = int(round(cooldown / dt)) + 1 if cooldown > 1e-9 else 1
-        (aim_angle, flight_time, has_solution, fire_frame,
-         intercept_x, intercept_y) = self._firing_solutions(
-            ship_x, ship_y, ship_vx, ship_vy, heading, rocks, map_w, map_h, min_fire_frame)
+        (aim_angle, flight_time, has_solution, fire_frame,intercept_x, intercept_y) = self._firing_solutions(ship_x, ship_y, ship_vx, ship_vy, heading, rocks, map_w, map_h, min_fire_frame)
         threat = np.clip(1.0 - rock_time_to_collision / genes["threat_T"], 0.0, 1.0)
-        target_cost = (fire_frame * dt + genes["w_tau"] * flight_time
-                       - genes["w_threat"] * threat
-                       - genes["front_bonus"] * threat * in_front)
+        target_cost = (fire_frame * dt + genes["w_tau"] * flight_time - genes["w_threat"] * threat - genes["front_bonus"] * threat * in_front)
+
         if self.previous_target_position is not None:
             prev_x, prev_y = self.previous_target_position
             dist_to_previous = np.hypot(rocks[:, COL_X] - prev_x, rocks[:, COL_Y] - prev_y)
             target_cost = target_cost - genes["keep_bonus"] * (dist_to_previous < 6.0)
+
         target_cost = np.where(has_solution & ~claimed, target_cost, np.inf)
         target = int(np.argmin(target_cost))
         has_target = bool(np.isfinite(target_cost[target]))
+
         if has_target:
-            self.previous_target_position = (rocks[target, COL_X] + rocks[target, COL_VX] * dt,
-                                             rocks[target, COL_Y] + rocks[target, COL_VY] * dt)
+            self.previous_target_position = (rocks[target, COL_X] + rocks[target, COL_VX] * dt, rocks[target, COL_Y] + rocks[target, COL_VY] * dt)
             aim_error_deg = math.degrees(wrap_angle(aim_angle[target] - heading))
             target_distance = float(math.hypot(intercept_x[target] - ship_x, intercept_y[target] - ship_y))
         else:
@@ -576,13 +594,10 @@ class Group9FuzzyController(KesslerController):
         respawn_left = float(ship_state["respawn_time_left"])
         aim_heading_change = math.radians(aim_error_deg)
         STAY, FORWARD, REVERSE, FIRST_ESCAPE = 0, 1, 2, 3
-        manoeuvres: List[Manoeuvre] = [(0.0, aim_heading_change),
-                                       (self.MAX_THRUST, aim_heading_change),
-                                       (-self.MAX_THRUST, aim_heading_change)]
+        manoeuvres: List[Manoeuvre] = [(0.0, aim_heading_change), (self.MAX_THRUST, aim_heading_change),(-self.MAX_THRUST, aim_heading_change)]
         manoeuvres += [(self.MAX_THRUST, math.radians(d)) for d in ESCAPE_TURNS_FORWARD]
         manoeuvres += [(-self.MAX_THRUST, math.radians(d)) for d in ESCAPE_TURNS_REVERSE]
-        impact_times = self._time_to_impact(ship_x, ship_y, speed, heading, obstacles, mines, map_w, map_h,
-                                            manoeuvres, ignore_before=respawn_left)
+        impact_times = self._time_to_impact(ship_x, ship_y, speed, heading, obstacles, mines, map_w, map_h, manoeuvres, ignore_before=respawn_left)
         t_stay = float(impact_times[STAY])
         t_forward = float(impact_times[FORWARD])
         t_reverse = float(impact_times[REVERSE])
@@ -599,21 +614,26 @@ class Group9FuzzyController(KesslerController):
         best_straight_time = max(t_stay, t_forward, t_reverse)
         #escape candidates: small bonus for sticking with the previous escape heading
         escape_scores = impact_times[FIRST_ESCAPE:].copy()
+
         if self.previous_escape_heading is not None:
             escape_headings = np.array([heading + m[1] for m in manoeuvres[FIRST_ESCAPE:]])
             same_as_before = np.abs(wrap_angle(escape_headings - self.previous_escape_heading)) < math.radians(30)
             escape_scores = escape_scores + 0.15 * same_as_before
+
         best_escape = FIRST_ESCAPE + int(np.argmax(escape_scores))
         escaping = False
+
         if best_straight_time < genes["t_safe"]:
             self.escape_sim.input["best_straight_time"] = best_straight_time
             self.escape_sim.input["turn_gain"] = float(impact_times[best_escape] - best_straight_time)
             self.escape_sim.compute()
+
             if self.escape_sim.output["escape"] > 0.5:
                 escaping = True
                 thrust = manoeuvres[best_escape][0]
                 self.previous_escape_heading = heading + manoeuvres[best_escape][1]
                 turn_rate = self._aim_turn(math.degrees(manoeuvres[best_escape][1]))
+
         if not escaping:
             self.previous_escape_heading = None
 
@@ -637,24 +657,25 @@ class Group9FuzzyController(KesslerController):
                 chosen = REVERSE
             else:
                 chosen = STAY
-            t_chosen_unshielded = float(self._time_to_impact(ship_x, ship_y, speed, heading, obstacles, mines,
-                                                             map_w, map_h, [manoeuvres[chosen]])[0])
+
+            t_chosen_unshielded = float(self._time_to_impact(ship_x, ship_y, speed, heading, obstacles, mines, map_w, map_h, [manoeuvres[chosen]])[0])
+
             if t_chosen_unshielded < genes["respawn_safe"]:
                 fire = False
 
         #---------- mines
         drop_mine = False
+
         if (self.use_mines and ship_state["can_deploy_mine"] and int(ship_state["mines_remaining"]) != 0
                 and respawn_left <= 0.0 and not mines):
-            drop_mine = self._should_drop_mine(ship_x, ship_y, speed, heading, rocks, obstacles, map_w, map_h,
-                                               aim_heading_change)
+            drop_mine = self._should_drop_mine(ship_x, ship_y, speed, heading, rocks, obstacles, map_w, map_h, aim_heading_change)
 
         thrust = float(np.clip(thrust, -self.MAX_THRUST, self.MAX_THRUST))
         turn_rate = float(np.clip(turn_rate, -self.MAX_TURN_RATE, self.MAX_TURN_RATE))
+
         return thrust, turn_rate, fire, drop_mine
 
-    def _should_drop_mine(self, ship_x, ship_y, speed, heading, rocks, obstacles, map_w, map_h,
-                          aim_heading_change) -> bool:
+    def _should_drop_mine(self, ship_x, ship_y, speed, heading, rocks, obstacles, map_w, map_h, aim_heading_change) -> bool:
         genes = self.genes
         fuse = self.MINE_FUSE_TIME
         #rocks predicted inside the blast when the fuse ends
@@ -662,8 +683,10 @@ class Group9FuzzyController(KesslerController):
         future_dy = wrap_offset(rocks[:, COL_Y] + rocks[:, COL_VY] * fuse - ship_y, map_h)
         in_blast = np.hypot(future_dx, future_dy) < (self.MINE_BLAST_RADIUS + rocks[:, COL_RADIUS])
         n_in_blast = int(np.sum(in_blast))
+
         if n_in_blast < max(1, genes["mine_hits_need"] - 1.5):
             return False
+
         #escape safety with the hypothetical mine under us
         escapes: List[Manoeuvre] = [(self.MAX_THRUST, aim_heading_change), (-self.MAX_THRUST, aim_heading_change)]
         escapes += [(self.MAX_THRUST, math.radians(d)) for d in ESCAPE_TURNS_FORWARD]
@@ -673,6 +696,7 @@ class Group9FuzzyController(KesslerController):
         self.mine_sim.input["escape_time"] = float(np.max(escape_times))
         self.mine_sim.input["rock_size"] = float(np.mean(rocks[in_blast, COL_SIZE]))
         self.mine_sim.compute()
+
         return bool(self.mine_sim.output["drop"] > 0.0)
 
     @property
