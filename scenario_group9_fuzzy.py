@@ -13,13 +13,13 @@ import time
 
 from kesslergame import KesslerGame, GraphicsType, Scenario
 
-from group9_fuzzy_controller import Group9FuzzyController, Group9FuzzyControllerNoMines
+from group9_fuzzy_controller import Group9FuzzyController
 from scott_dick_controller import ScottDickController
 from test_controller import TestController
 
 args = sys.argv[1:]
 use_mines = "nomines" not in args
-ours = Group9FuzzyController() if use_mines else Group9FuzzyControllerNoMines()
+ours = Group9FuzzyController(use_mines=use_mines)
 opponent = ScottDickController() if "scott" in args else TestController()
 scenario_number = next((int(a) for a in args if a.isdigit()), None)
 

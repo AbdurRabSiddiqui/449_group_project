@@ -7,7 +7,7 @@
 #   python eval_h2h.py A_module:A_Class B_module:B_Class [--n 30] [--solo] [--tl 60]
 # examples:
 #   python eval_h2h.py group9_fuzzy_controller:Group9FuzzyController test_controller:TestController
-#   python eval_h2h.py group9_fuzzy_controller:Group9FuzzyControllerNoMines test_controller:TestController --n 60
+#   python eval_h2h.py group9_fuzzy_controller:Group9FuzzyController --nomines --n 60   # A with mines disabled
 #   python eval_h2h.py group9_fuzzy_controller:Group9FuzzyController scott_dick_controller:ScottDickController
 #   python eval_h2h.py group9_fuzzy_controller:Group9FuzzyController --genes '{"mine_hits_need": 5}' 
 
@@ -84,8 +84,8 @@ def _load(spec):
 
 
 def run_one(args):
-    a_spec, b_spec, idx, tl, solo, swap, mines, genes = args
-    A = _load(a_spec)(genes) if genes else _load(a_spec)()
+    a_spec, b_spec, idx, tl, solo, swap, mines, genes, a_kwargs = args
+    A = _load(a_spec)(genes, **a_kwargs) if genes else _load(a_spec)(**a_kwargs)
     sc = make_scenario(idx, tl, mines)
     if solo:
         sc.ship_states = sc.ship_states[:1]
@@ -121,9 +121,11 @@ def main():
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--procs", type=int, default=15)
     ap.add_argument("--genes", type=str, default="", help="JSON dict passed to A's constructor")
+    ap.add_argument("--nomines", action="store_true", help="construct A with use_mines=False")
     a = ap.parse_args()
     genes = json.loads(a.genes) if a.genes else None
-    jobs = [(a.a, a.b, i, a.tl, a.solo, i % 2 == 1, a.mines, genes) for i in range(a.start, a.start + a.n)]
+    a_kwargs = {"use_mines": False} if a.nomines else {}
+    jobs = [(a.a, a.b, i, a.tl, a.solo, i % 2 == 1, a.mines, genes, a_kwargs) for i in range(a.start, a.start + a.n)]
     t0 = time.time()
     with Pool(a.procs) as p:
         out = p.map(run_one, jobs)
